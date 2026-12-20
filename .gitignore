@@ -1,0 +1,13 @@
+.venv/
+.vscode/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+data/
+artifacts/logs/prediction_events.jsonl
+pauta.md
+.github/copilot-instructions.md
+miscellaneous/

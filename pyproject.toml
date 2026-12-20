@@ -1,0 +1,24 @@
+[project]
+name = "fiap-datathon"
+version = "0.1.0"
+description = "Plataforma Inteligente de Suporte Híbrido: Triagem, RAG e Observabilidade. Contexto: motor de um \"Copilot de Suporte\" ponta a ponta: o sistema recebe um chamado técnico; primeiro, um modelo Clássico avalia a categoria do chamado e um framework de observabilidade detecta se os dados estão sofrendo Drift. Se for um problema técnico, a API aciona um sistema RAG que lê PDFs de manuais e gera a solução via LLM, passando por validações rígidas de segurança (Guardrails)."
+authors = [
+    {name = "efralmeida",email = "efralmeida@fazenda.sp.gov.br"}
+]
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy (>=2.5.5,<3.0.0)",
+    "pandas (>=3.1.2,<4.0.0)",
+    "matplotlib (>=3.11.2,<4.0.0)",
+    "jupyter (>=1.1.1,<2.0.0)",
+    "ipykernel (>=7.4.0,<8.0.0)",
+    "joblib (>=1.6.0,<2.0.0)",
+    "scipy (>=1.18.1,<2.0.0)",
+    "evidently (>=0.7.23,<0.8.0)"
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
