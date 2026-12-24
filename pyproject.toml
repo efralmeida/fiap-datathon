@@ -16,8 +16,14 @@ dependencies = [
     "joblib (>=1.6.0,<2.0.0)",
     "scipy (>=1.18.1,<2.0.0)",
     "evidently (>=0.7.23,<0.8.0)",
-    "scikit-learn (>=1.10.0,<2.0.0)"
+    "scikit-learn (>=1.10.0,<2.0.0)",
+    "fastapi (>=0.115,<1.0)",
+    "uvicorn (>=0.30,<1.0)"
 ]
+
+[dependency-groups]
+dev = ["httpx (>=0.27,<1.0)"]
+
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
