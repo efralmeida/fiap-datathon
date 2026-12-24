@@ -1,0 +1,22 @@
+{
+  "model": "tfidf_logistic_regression",
+  "accuracy": 0.5321297429620563,
+  "weighted_f1": 0.5331746316721623,
+  "macro_f1": 0.5447601140703496,
+  "train_rows": 13070,
+  "test_rows": 3268,
+  "test_size": 0.2,
+  "random_state": 42,
+  "category_f1": {
+    "Billing and Payments": 0.7736757624398074,
+    "Customer Service": 0.4645426515930113,
+    "General Inquiry": 0.5263157894736842,
+    "Human Resources": 0.5866666666666667,
+    "IT Support": 0.455188679245283,
+    "Product Support": 0.4642541924095322,
+    "Returns and Exchanges": 0.47262247838616717,
+    "Sales and Pre-Sales": 0.4717607973421927,
+    "Service Outages and Maintenance": 0.6751592356687898,
+    "Technical Support": 0.5574148874783612
+  }
+}
