@@ -3,6 +3,61 @@ Tema Central: Plataforma Inteligente de Suporte Híbrido: Triagem, RAG e Observa
 Contexto
 O(a) aluno(a) construirá o motor de um "Copilot de Suporte" ponta a ponta: o sistema recebe um chamado técnico; primeiro, um modelo Clássico avalia a categoria do chamado e um framework de observabilidade detecta se os dados estão sofrendo Drift. Se for um problema técnico, a API aciona um sistema RAG que lê PDFs de manuais e gera a solução via LLM, passando por validações rígidas de segurança (Guardrails).
 
+## MLflow
+
+O treinamento registra cada execução no experimento
+`support-ticket-classification`, incluindo hiperparâmetros, acurácia, F1 macro,
+F1 ponderado, pipeline treinado e relatórios CSV/JSON. Por padrão, o tracking
+local usa `mlflow.db` e salva os artefatos em `mlartifacts/` na raiz do projeto.
+
+Instale as dependências e treine o baseline:
+
+```powershell
+poetry install --no-root
+poetry run python training\train_baseline.py
+```
+
+O arquivo de dados esperado é
+`data/processed/support_tickets_classification.csv` e não é versionado no
+repositório. Para consultar as execuções locais:
+
+```powershell
+poetry run mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000
+```
+
+A interface fica em `http://127.0.0.1:5000`. O destino do tracking e o nome do
+experimento podem ser definidos pelas variáveis `MLFLOW_TRACKING_URI` e
+`MLFLOW_EXPERIMENT_NAME`.
+
+## Docker
+
+O Docker Compose inicia a API e o servidor MLflow local. Os dados do MLflow
+persistem no volume `mlflow_data`, e o modelo em `models/` é montado somente
+para leitura pela API:
+
+```powershell
+docker compose up --build -d
+```
+
+A API fica em `http://127.0.0.1:8000` e o MLflow em
+`http://127.0.0.1:5000`. Para executar o treinamento em container, com o
+dataset local montado em modo somente leitura e os artefatos de modelo gravados
+em `models/`:
+
+```powershell
+docker compose --profile training run --rm trainer
+docker compose restart api
+```
+
+O serviço de treinamento envia as execuções ao MLflow do Compose. O serviço
+`trainer` requer que o dataset esperado esteja presente na pasta local `data/`.
+Para executar apenas a API sem Compose:
+
+```powershell
+docker build -t fiap-datathon-api .
+docker run --rm -p 8000:8000 fiap-datathon-api
+```
+
 ## Baseline de classificação
 
 Treinar o baseline TF-IDF + Regressão Logística:

@@ -1,8 +1,10 @@
 import argparse
 import json
+import os
 from pathlib import Path
 
 import joblib
+import mlflow
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -21,6 +23,8 @@ DEFAULT_MODEL_PATH = PROJECT_ROOT / "models" / "tfidf_logistic_regression.joblib
 DEFAULT_METRICS_PATH = PROJECT_ROOT / "models" / "baseline_metrics.json"
 DEFAULT_CATEGORY_METRICS_PATH = PROJECT_ROOT / "models" / "baseline_category_metrics.csv"
 DEFAULT_CONFUSION_MATRIX_PATH = PROJECT_ROOT / "models" / "baseline_confusion_matrix.csv"
+DEFAULT_MLFLOW_TRACKING_URI = "sqlite:///mlflow.db"
+DEFAULT_MLFLOW_EXPERIMENT_NAME = "support-ticket-classification"
 
 
 def parse_args() -> argparse.Namespace:
@@ -169,6 +173,27 @@ def write_metrics(
     return metrics
 
 
+def log_training_run(
+    parameters: dict[str, str | int | float | bool],
+    metrics: dict[str, float],
+    artifacts: tuple[Path, ...],
+) -> str:
+    mlflow.set_tracking_uri(
+        os.getenv("MLFLOW_TRACKING_URI", DEFAULT_MLFLOW_TRACKING_URI)
+    )
+    mlflow.set_experiment(
+        os.getenv("MLFLOW_EXPERIMENT_NAME", DEFAULT_MLFLOW_EXPERIMENT_NAME)
+    )
+
+    with mlflow.start_run(run_name="baseline-tfidf-logistic-regression") as run:
+        mlflow.log_params(parameters)
+        mlflow.log_metrics(metrics)
+        for artifact in artifacts:
+            mlflow.log_artifact(str(artifact))
+
+    return run.info.run_id
+
+
 def main() -> None:
     args = parse_args()
     df = pd.read_csv(args.data_path)
@@ -195,10 +220,37 @@ def main() -> None:
         random_state=args.random_state,
     )
 
+    mlflow_run_id = log_training_run(
+        parameters={
+            "model": "tfidf_logistic_regression",
+            "test_size": args.test_size,
+            "random_state": args.random_state,
+            "train_rows": int(metrics["train_rows"]),
+            "test_rows": int(metrics["test_rows"]),
+            "tfidf_ngram_range": "(1, 2)",
+            "tfidf_sublinear_tf": True,
+            "tfidf_min_df": 2,
+            "logistic_regression_max_iter": 1000,
+            "logistic_regression_class_weight": "balanced",
+        },
+        metrics={
+            "accuracy": float(metrics["accuracy"]),
+            "weighted_f1": float(metrics["weighted_f1"]),
+            "macro_f1": float(metrics["macro_f1"]),
+        },
+        artifacts=(
+            args.model_path,
+            args.metrics_path,
+            args.category_metrics_path,
+            args.confusion_matrix_path,
+        ),
+    )
+
     print(json.dumps(metrics, ensure_ascii=False, indent=2))
     print(f"model={args.model_path}")
     print(f"category_metrics={args.category_metrics_path}")
     print(f"confusion_matrix={args.confusion_matrix_path}")
+    print(f"mlflow_run_id={mlflow_run_id}")
 
 
 if __name__ == "__main__":
