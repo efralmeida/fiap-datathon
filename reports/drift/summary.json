@@ -1,0 +1,16 @@
+{
+  "data_source": "data\\processed\\support_tickets_classification.csv",
+  "reference_rows": 13070,
+  "simulated_production_rows": 3268,
+  "random_state": 42,
+  "simulation": {
+    "ticket_character_count_multiplier": 1.5,
+    "ticket_word_count_multiplier": 1.4
+  },
+  "reported_columns": [
+    "category",
+    "ticket_character_count",
+    "ticket_word_count",
+    "ticket_sentence_count"
+  ]
+}

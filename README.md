@@ -1,7 +1,20 @@
-Datathon — o desafio final de machine learning engineering
-Tema Central: Plataforma Inteligente de Suporte Híbrido: Triagem, RAG e Observabilidade.
-Contexto
-O(a) aluno(a) construirá o motor de um "Copilot de Suporte" ponta a ponta: o sistema recebe um chamado técnico; primeiro, um modelo Clássico avalia a categoria do chamado e um framework de observabilidade detecta se os dados estão sofrendo Drift. Se for um problema técnico, a API aciona um sistema RAG que lê PDFs de manuais e gera a solução via LLM, passando por validações rígidas de segurança (Guardrails).
+# Datathon — Plataforma Inteligente de Suporte Híbrido
+
+Este projeto de Machine Learning Engineering desenvolve uma plataforma para
+triagem e suporte a chamados técnicos. A solução combina classificação de texto
+com aprendizado de máquina, uma API REST e rastreamento de experimentos,
+com o objetivo de integrar também respostas fundamentadas em documentação,
+observabilidade e governança de dados.
+
+Atualmente, o projeto oferece um modelo de classificação TF-IDF e Regressão
+Logística, uma API com validação de entrada, rastreamento com MLflow e execução
+local com Docker. A arquitetura para implantação na AWS está documentada como
+proposta teórica.
+
+As próximas etapas incluem um pipeline RAG para consultar manuais em PDF e gerar
+respostas fundamentadas e guardrails para entradas e saídas. O monitor de data
+drift e utilitários iniciais de minimização de dados estão implementados para
+execução local; eles não constituem, por si só, conformidade com a LGPD.
 
 ## MLflow
 
@@ -135,11 +148,43 @@ Para executar os testes:
 poetry run python -m unittest discover -s tests -v
 ```
 
+## Observabilidade de drift e privacidade
+
+O monitor usa o dataset processado local (`ticket` e `category`), cria uma
+referência e uma amostra de produção simulada com divisão estratificada e seed
+42, e gera um relatório Evidently. A simulação aumenta os comprimentos
+característicos dos chamados; não representa dados reais de produção nem prova
+drift operacional.
+
+```powershell
+poetry run python scripts\drift_report.py
+```
+
+O HTML fica em `reports/drift/data_drift.html` e o resumo reproduzível, sem
+conteúdo dos chamados, em `reports/drift/summary.json`. O relatório recebe
+somente categoria e contagens derivadas de texto — nunca o texto original.
+Altere `--data-path`, `--report-path`, `--summary-path` e `--random-state` para
+outras entradas e destinos locais.
+
+`app/privacy.py` oferece mascaramento auxiliar de e-mails, CPFs e telefones
+brasileiros reconhecidos por padrões. Ele não identifica nomes nem todos os
+formatos possíveis e não é detector completo de dados pessoais. Use-o como
+defesa em profundidade antes de qualquer compartilhamento externo, junto de
+revisão dos dados, base legal, controle de acesso e avaliação do fornecedor.
+Atualmente a API classifica localmente e não chama LLMs ou outros serviços
+externos; não envie dados pessoais reais para testes.
+
+Para produção, defina e aplique prazos de retenção, restrinja acesso aos dados
+brutos, desative a gravação dos corpos das requisições e mantenha logs sem texto
+de chamados ou identificadores. O script de drift não armazena chamados,
+payloads rejeitados ou identificadores.
+
 ## Arquitetura cloud proposta — AWS
 
 Esta arquitetura é **teórica**: não há deploy, recursos AWS ou integração S3
-implementados neste repositório. Ela contempla a API de classificação existente;
-RAG, observabilidade de drift e demais componentes futuros não estão implantados.
+implementados neste repositório. Ela contempla a API de classificação existente.
+O relatório de drift é executado localmente; monitoramento contínuo e RAG ainda
+não estão implantados.
 
 ```text
 Cliente HTTPS -> API Gateway -> balanceador interno -> ECS Fargate (API)
