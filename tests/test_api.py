@@ -47,6 +47,55 @@ class PredictionAPITests(unittest.TestCase):
             200,
         )
 
+    def test_validation_messages_and_no_input_echo(self) -> None:
+        cases = (
+            ({}, "missing", "Campo obrigatório ausente."),
+            (
+                {"ticket": ""},
+                "string_too_short",
+                "O texto do chamado não pode estar vazio.",
+            ),
+            (
+                {"ticket": " \t\n"},
+                "value_error",
+                "O texto do chamado não pode estar vazio.",
+            ),
+            (
+                {"ticket": "a" * 1001},
+                "string_too_long",
+                "O texto do chamado deve ter no máximo 1000 caracteres.",
+            ),
+            ({"ticket": None}, "string_type", "O valor deve ser um texto."),
+        )
+        for payload, error_type, message in cases:
+            with self.subTest(error_type=error_type):
+                response = self.client.post("/predict", json=payload)
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(
+                    response.json(),
+                    {
+                        "detail": [
+                            {
+                                "type": error_type,
+                                "loc": ["body", "ticket"],
+                                "msg": message,
+                            }
+                        ]
+                    },
+                )
+
+    def test_invalid_json_has_safe_message(self) -> None:
+        response = self.client.post(
+            "/predict",
+            content='{"ticket": "private text"',
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(response.status_code, 422)
+        error = response.json()["detail"][0]
+        self.assertEqual(error["type"], "json_invalid")
+        self.assertEqual(error["msg"], "O corpo da requisição deve conter JSON válido.")
+        self.assertNotIn("private text", response.text)
+
 
 class StartupTests(unittest.TestCase):
     def test_missing_model_fails_startup(self) -> None:

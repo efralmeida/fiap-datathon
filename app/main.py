@@ -4,6 +4,8 @@ from typing import AsyncGenerator
 
 import joblib
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -26,6 +28,34 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app = FastAPI(title="API de Triagem de Chamados", lifespan=lifespan)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    _request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    messages = {
+        "missing": "Campo obrigatório ausente.",
+        "string_type": "O valor deve ser um texto.",
+        "string_too_short": "O texto do chamado não pode estar vazio.",
+        "string_too_long": "O texto do chamado deve ter no máximo 1000 caracteres.",
+        "value_error": "O texto do chamado não pode estar vazio.",
+        "json_invalid": "O corpo da requisição deve conter JSON válido.",
+        "model_attributes_type": "O corpo da requisição deve ser um objeto JSON.",
+    }
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": [
+                {
+                    "type": error["type"],
+                    "loc": error["loc"],
+                    "msg": messages.get(error["type"], "Valor inválido."),
+                }
+                for error in exc.errors()
+            ]
+        },
+    )
 
 
 class PredictionRequest(BaseModel):

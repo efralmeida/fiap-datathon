@@ -103,8 +103,73 @@ O dataset utilizado no treino contém chamados em inglês; a qualidade em portug
 não foi avaliada. A confiança é a probabilidade do modelo, não uma garantia de
 acerto.
 
+### Validação das requisições
+
+O corpo de `POST /predict` deve ser um objeto JSON com o campo obrigatório
+`ticket` do tipo texto. O texto original deve ter de 1 a 1000 caracteres,
+incluindo espaços; valores compostos apenas por espaços são rejeitados.
+Espaços nas extremidades são removidos antes da inferência. Valores de outros
+tipos não são convertidos automaticamente.
+
+Erros de validação retornam HTTP 422 com `detail`, uma lista contendo o tipo,
+a localização e uma mensagem em português, sem repetir o valor enviado:
+
+```json
+{
+  "detail": [
+    {
+      "type": "missing",
+      "loc": ["body", "ticket"],
+      "msg": "Campo obrigatório ausente."
+    }
+  ]
+}
+```
+
+JSON malformado também recebe HTTP 422. Essa resposta não substitui cuidados
+com logs de requisições e outros componentes da infraestrutura.
+
 Para executar os testes:
 
 ```powershell
 poetry run python -m unittest discover -s tests -v
 ```
+
+## Arquitetura cloud proposta — AWS
+
+Esta arquitetura é **teórica**: não há deploy, recursos AWS ou integração S3
+implementados neste repositório. Ela contempla a API de classificação existente;
+RAG, observabilidade de drift e demais componentes futuros não estão implantados.
+
+```text
+Cliente HTTPS -> API Gateway -> balanceador interno -> ECS Fargate (API)
+                                                        |
+                                      modelo versionado no S3 ou na imagem
+Treinamento isolado -> MLflow -> banco gerenciado + artefatos no S3
+```
+
+- **Containers e API:** publicar a imagem no Amazon ECR e executar tarefas ECS
+  Fargate em sub-redes privadas. O API Gateway expõe HTTPS, aplica autenticação,
+  autorização e limites de requisição e encaminha ao Application Load Balancer
+  interno por integração privada. Restringir security groups ao tráfego necessário.
+- **Escalabilidade:** configurar Application Auto Scaling para ajustar o número
+  de tarefas por CPU, memória ou carga, com limites mínimo e máximo. Distribuir
+  tarefas entre zonas de disponibilidade. Implementar um endpoint de saúde
+  dedicado antes de configurar os health checks; ele ainda não existe na API.
+- **Modelo e artefatos:** versionar o modelo no S3 e disponibilizá-lo no caminho
+  esperado pela API antes da inicialização, ou incorporá-lo à imagem versionada.
+  A versão do modelo deve corresponder às dependências da imagem. O MLflow pode
+  armazenar artefatos no S3 e usar um banco gerenciado, como Amazon RDS para
+  PostgreSQL, em vez do SQLite local. Essas integrações ainda exigem configuração
+  e implementação; o volume e o SQLite do Compose são apenas para uso local.
+- **Configuração e segredos:** usar variáveis de ambiente para configurações não
+  sensíveis e AWS Secrets Manager ou Systems Manager Parameter Store para segredos.
+  Conceder acesso por IAM roles específicas para cada serviço, sem chaves fixas.
+- **Logs e monitoramento:** encaminhar logs dos containers ao CloudWatch Logs e
+  criar métricas e alarmes para erros HTTP, latência, disponibilidade e recursos.
+  Evitar registrar texto dos chamados, credenciais e dados pessoais; aplicar
+  controle de acesso e retenção aos logs.
+- **Segurança:** usar TLS, criptografia em repouso para S3 e banco de dados,
+  políticas IAM de menor privilégio, acesso privado aos serviços e backups
+  testados. Manter o MLflow restrito à rede autorizada e proteger o acesso à API;
+  revisar imagens, dependências e políticas antes de qualquer implantação.
