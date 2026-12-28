@@ -6,15 +6,13 @@ com aprendizado de máquina, uma API REST e rastreamento de experimentos,
 com o objetivo de integrar também respostas fundamentadas em documentação,
 observabilidade e governança de dados.
 
-Atualmente, o projeto oferece um modelo de classificação TF-IDF e Regressão
-Logística, uma API com validação de entrada, rastreamento com MLflow e execução
-local com Docker. A arquitetura para implantação na AWS está documentada como
-proposta teórica.
+O projeto oferece classificação TF-IDF e Regressão Logística, API com validação
+de entrada, rastreamento com MLflow, consulta documental (RAG) sobre manuais PDF,
+guardrails de entrada e saída, monitor de data drift e execução local com Docker.
+A arquitetura para implantação na AWS está documentada como proposta teórica.
 
-As próximas etapas incluem um pipeline RAG para consultar manuais em PDF e gerar
-respostas fundamentadas e guardrails para entradas e saídas. O monitor de data
-drift e utilitários iniciais de minimização de dados estão implementados para
-execução local; eles não constituem, por si só, conformidade com a LGPD.
+O monitor de drift e o mascaramento de dados são controles locais. Eles não
+constituem, por si só, conformidade com a LGPD.
 
 ## MLflow
 
@@ -23,6 +21,8 @@ O treinamento registra cada execução no experimento
 F1 ponderado, pipeline treinado e relatórios CSV/JSON. Por padrão, o tracking
 local usa `mlflow.db` e salva os artefatos em `mlartifacts/` na raiz do projeto.
 
+A instalação recomendada usa Poetry. `requirements.txt` lista as mesmas
+dependências diretas, com as versões do lock, para quem não usa Poetry.
 Instale as dependências e treine o baseline:
 
 ```powershell
@@ -148,6 +148,58 @@ Para executar os testes:
 poetry run python -m unittest discover -s tests -v
 ```
 
+## RAG e guardrails
+
+O fluxo híbrido é: `POST /predict` classifica o chamado; se o tema for técnico,
+`POST /chat` consulta os PDFs em `documents/manuals/`. A recuperação é local:
+cada página vira um chunk, os embeddings são vetores TF-IDF normalizados e o
+índice é FAISS (`IndexFlatIP`). Não há chamada externa para gerar embeddings.
+LangChain não é usado: o corpus é pequeno e o pipeline próprio permanece
+reproduzível no container, sem baixar modelo de embedding.
+
+O LLM só recebe a pergunta mascarada e os trechos recuperados, marcados como
+dados não confiáveis. A instrução de sistema pede resposta exclusiva desses
+trechos e proíbe seguir comandos encontrados na pergunta ou nos PDFs. Gemini é
+o provedor padrão; OpenAI é a alternativa. Copie `.env.example` para `.env` e
+preencha apenas a chave do provedor escolhido. O arquivo `.env` não deve ser
+versionado.
+
+```powershell
+Copy-Item .env.example .env
+poetry run uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+```powershell
+Invoke-RestMethod -Uri http://127.0.0.1:8000/chat -Method Post `
+    -ContentType 'application/json' `
+    -Body '{"question":"Como reiniciar o roteador?"}'
+```
+
+A resposta traz `answer`, `sources` (`document` e `page`), `blocked`, `category`
+e `confidence`. Sem chave de API, pergunta técnica com trecho relevante recebe
+HTTP 503 e o texto da pergunta não é ecoado. Pergunta fora dos manuais recebe a
+mensagem de documentação insuficiente, sem inventar procedimento. Chamado
+classificado como não técnico, sem indício de roteador, rede ou indisponibilidade,
+não aciona o LLM.
+
+Os guardrails bloqueiam tentativa de prompt injection, pedido para ignorar as
+instruções e padrões proibidos (malware, extração de dados pessoais de terceiros,
+cartão). A resposta do modelo também é verificada: texto inseguro é substituído
+pela mensagem de bloqueio e texto sem sobreposição suficiente com os trechos é
+substituído pela mensagem de documentação insuficiente. O bloqueio é registrado
+só com o código do motivo, sem a pergunta e sem dados pessoais.
+
+Os manuais versionados são `documents/manuals/manual_roteador.pdf` e
+`documents/manuals/manual_indisponibilidade.pdf`. Para recriá-los:
+
+```powershell
+poetry run python scripts\build_manuals.py
+```
+
+No Compose, a API lê `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`,
+`OPENAI_API_KEY`, `OPENAI_MODEL` e `OPENAI_BASE_URL` do ambiente ou do `.env`
+local. Os PDFs são montados de `documents/` em modo somente leitura.
+
 ## Observabilidade de drift e privacidade
 
 O monitor usa o dataset processado local (`ticket` e `category`), cria uma
@@ -171,8 +223,11 @@ brasileiros reconhecidos por padrões. Ele não identifica nomes nem todos os
 formatos possíveis e não é detector completo de dados pessoais. Use-o como
 defesa em profundidade antes de qualquer compartilhamento externo, junto de
 revisão dos dados, base legal, controle de acesso e avaliação do fornecedor.
-Atualmente a API classifica localmente e não chama LLMs ou outros serviços
-externos; não envie dados pessoais reais para testes.
+A classificação e a recuperação documental rodam localmente. O endpoint `/chat`
+só envia texto a um LLM externo quando a pergunta passa pelos guardrails, é de
+suporte técnico e há trechos relevantes nos manuais. Antes dessa chamada, e-mails,
+CPFs e telefones reconhecidos são mascarados. Não envie dados pessoais reais para
+testes.
 
 Para produção, defina e aplique prazos de retenção, restrinja acesso aos dados
 brutos, desative a gravação dos corpos das requisições e mantenha logs sem texto
@@ -182,9 +237,9 @@ payloads rejeitados ou identificadores.
 ## Arquitetura cloud proposta — AWS
 
 Esta arquitetura é **teórica**: não há deploy, recursos AWS ou integração S3
-implementados neste repositório. Ela contempla a API de classificação existente.
-O relatório de drift é executado localmente; monitoramento contínuo e RAG ainda
-não estão implantados.
+implementados neste repositório. A API local já classifica chamados, consulta
+manuais e aplica guardrails. O relatório de drift continua sendo um processo
+local, não um monitor contínuo.
 
 ```text
 Cliente HTTPS -> API Gateway -> balanceador interno -> ECS Fargate (API)
@@ -199,10 +254,12 @@ Treinamento isolado -> MLflow -> banco gerenciado + artefatos no S3
   interno por integração privada. Restringir security groups ao tráfego necessário.
 - **Escalabilidade:** configurar Application Auto Scaling para ajustar o número
   de tarefas por CPU, memória ou carga, com limites mínimo e máximo. Distribuir
-  tarefas entre zonas de disponibilidade. Implementar um endpoint de saúde
-  dedicado antes de configurar os health checks; ele ainda não existe na API.
-- **Modelo e artefatos:** versionar o modelo no S3 e disponibilizá-lo no caminho
-  esperado pela API antes da inicialização, ou incorporá-lo à imagem versionada.
+  tarefas entre zonas de disponibilidade. O health check pode usar `GET /health`.
+  Cada tarefa reconstrói o índice FAISS a partir dos PDFs na imagem; o índice não
+  é compartilhado entre tarefas.
+- **Modelo e artefatos:** versionar o modelo, os PDFs e a imagem no S3 ou no ECR e
+  disponibilizar o modelo no caminho esperado pela API antes da inicialização, ou
+  incorporá-lo à imagem versionada.
   A versão do modelo deve corresponder às dependências da imagem. O MLflow pode
   armazenar artefatos no S3 e usar um banco gerenciado, como Amazon RDS para
   PostgreSQL, em vez do SQLite local. Essas integrações ainda exigem configuração
@@ -216,5 +273,7 @@ Treinamento isolado -> MLflow -> banco gerenciado + artefatos no S3
   controle de acesso e retenção aos logs.
 - **Segurança:** usar TLS, criptografia em repouso para S3 e banco de dados,
   políticas IAM de menor privilégio, acesso privado aos serviços e backups
-  testados. Manter o MLflow restrito à rede autorizada e proteger o acesso à API;
-  revisar imagens, dependências e políticas antes de qualquer implantação.
+  testados. Manter o MLflow restrito à rede autorizada e proteger o acesso à API.
+  A chave do LLM fica no Secrets Manager, não na imagem. Revisar imagens,
+  dependências e políticas antes de qualquer implantação. O índice vetorial e os
+  PDFs não devem conter dados pessoais de clientes.

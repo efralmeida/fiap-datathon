@@ -14,6 +14,8 @@ COPY pyproject.toml poetry.lock ./
 RUN poetry install --only main --no-root --no-interaction --no-ansi
 
 COPY app/ app/
+COPY rag/ rag/
+COPY documents/ documents/
 COPY training/ training/
 COPY models/ models/
 

@@ -1,0 +1,109 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 3 /Kids [5 0 R 7 0 R 9 0 R] >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Length 597 >>
+stream
+BT
+/F1 12 Tf
+72 740 Td
+(Manual do roteador residencial) Tj
+0 -18 Td
+(Procedimento para reiniciar o roteador) Tj
+0 -18 Td
+(Para reiniciar o roteador, desconecte o cabo de energia da tomada.) Tj
+0 -18 Td
+(Aguarde 30 segundos.) Tj
+0 -18 Td
+(Conecte o cabo novamente e aguarde as luzes de energia e internet.) Tj
+0 -18 Td
+(A estabilizacao pode levar ate 3 minutos.) Tj
+0 -18 Td
+(Nao pressione o botao de reset: ele restaura a configuracao de fabrica.) Tj
+0 -18 Td
+(To restart the router, unplug the power cable, wait 30 seconds,) Tj
+0 -18 Td
+(and plug it back in. Do not press the reset button.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+6 0 obj
+<< /Length 592 >>
+stream
+BT
+/F1 12 Tf
+72 740 Td
+(Roteador sem conexao com a internet) Tj
+0 -18 Td
+(Se o roteador nao conecta a internet, confira o cabo na porta WAN.) Tj
+0 -18 Td
+(Confirme se a luz de internet esta acesa.) Tj
+0 -18 Td
+(Reinicie o roteador pelo procedimento de desconectar a energia.) Tj
+0 -18 Td
+(Se a luz permanecer apagada apos 3 minutos, registre indisponibilidade.) Tj
+0 -18 Td
+(Informe apenas o horario aproximado e o numero do contrato.) Tj
+0 -18 Td
+(If the router does not connect to the internet, check the WAN cable) Tj
+0 -18 Td
+(and restart the router before replacing the equipment.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+8 0 obj
+<< /Length 513 >>
+stream
+BT
+/F1 12 Tf
+72 740 Td
+(Senha da rede Wi-Fi) Tj
+0 -18 Td
+(A senha do Wi-Fi esta na etiqueta inferior, no campo Wireless Key.) Tj
+0 -18 Td
+(Para alterar a senha, abra http://192.168.0.1 no navegador.) Tj
+0 -18 Td
+(Entre com o usuario admin e a senha impressa na etiqueta do aparelho.) Tj
+0 -18 Td
+(Em Rede sem fio, grave uma nova senha com pelo menos 8 caracteres.) Tj
+0 -18 Td
+(Salve e reconecte os dispositivos a rede Wi-Fi.) Tj
+0 -18 Td
+(The Wi-Fi password is printed on the router label as Wireless Key.) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 8 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000133 00000 n 
+0000000230 00000 n 
+0000000878 00000 n 
+0000001004 00000 n 
+0000001647 00000 n 
+0000001773 00000 n 
+0000002337 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+2463
+%%EOF
