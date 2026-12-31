@@ -182,6 +182,12 @@ mensagem de documentação insuficiente, sem inventar procedimento. Chamado
 classificado como não técnico, sem indício de roteador, rede ou indisponibilidade,
 não aciona o LLM.
 
+Se o provedor de LLM não responder no tempo limite configurado no cliente
+(30 segundos), a API retorna HTTP 504. Tente novamente e verifique a
+conectividade e a disponibilidade do provedor se o problema persistir.
+Se o Gemini interromper a geração por atingir o limite de tokens, a API retorna
+HTTP 502 em vez de apresentar uma resposta incompleta como resposta válida.
+
 Os guardrails bloqueiam tentativa de prompt injection, pedido para ignorar as
 instruções e padrões proibidos (malware, extração de dados pessoais de terceiros,
 cartão). A resposta do modelo também é verificada: texto inseguro é substituído

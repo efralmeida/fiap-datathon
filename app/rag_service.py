@@ -4,13 +4,21 @@ import logging
 import os
 from dataclasses import dataclass
 
+import httpx
+
 from app.guardrails import (
     BLOCK_MESSAGE,
     INSUFFICIENT_MESSAGE,
     inspect_input,
     inspect_output,
 )
-from app.llm import SYSTEM_PROMPT, LlmClient, LlmNotConfiguredError
+from app.llm import (
+    SYSTEM_PROMPT,
+    LlmClient,
+    LlmIncompleteResponseError,
+    LlmNotConfiguredError,
+    LlmTimeoutError,
+)
 from app.privacy import mask_personal_data
 from rag.retrieval import FaissRetriever, Hit
 
@@ -136,7 +144,14 @@ class RagService:
             return ChatResult(INSUFFICIENT_MESSAGE, [], False, category, confidence)
         if self.llm_complete is None:
             raise LlmNotConfiguredError
-        raw = self.llm_complete(SYSTEM_PROMPT, build_user_prompt(masked, hits))
+        try:
+            raw = self.llm_complete(SYSTEM_PROMPT, build_user_prompt(masked, hits))
+        except httpx.TimeoutException:
+            logger.warning("llm_timeout")
+            raise LlmTimeoutError from None
+        except LlmIncompleteResponseError:
+            logger.warning("llm_incomplete_response")
+            raise
         output = inspect_output(raw, [hit.chunk.text for hit in hits])
         if output.blocked or not output.grounded or output.answer == INSUFFICIENT_MESSAGE:
             return ChatResult(output.answer, [], output.blocked, category, confidence)

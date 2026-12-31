@@ -8,7 +8,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app.llm import LlmNotConfiguredError, build_llm_from_env
+from app.llm import (
+    LlmIncompleteResponseError,
+    LlmNotConfiguredError,
+    LlmTimeoutError,
+    build_llm_from_env,
+)
 from app.privacy import mask_personal_data
 from app.rag_service import RagService
 from rag.retrieval import FaissRetriever
@@ -144,6 +149,24 @@ async def llm_not_configured_handler(
                 "Defina GEMINI_API_KEY ou OPENAI_API_KEY antes de consultar os manuais."
             )
         },
+    )
+
+
+@app.exception_handler(LlmTimeoutError)
+async def llm_timeout_handler(_request: Request, _exc: LlmTimeoutError) -> JSONResponse:
+    return JSONResponse(
+        status_code=504,
+        content={"detail": "O provedor de LLM excedeu o tempo limite. Tente novamente."},
+    )
+
+
+@app.exception_handler(LlmIncompleteResponseError)
+async def llm_incomplete_handler(
+    _request: Request, _exc: LlmIncompleteResponseError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=502,
+        content={"detail": "O provedor de LLM retornou uma resposta incompleta. Tente novamente."},
     )
 
 

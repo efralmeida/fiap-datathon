@@ -10,6 +10,14 @@ class LlmNotConfiguredError(RuntimeError):
     """Raised when a technical answer needs an LLM and no credential is configured."""
 
 
+class LlmTimeoutError(RuntimeError):
+    """Raised when the LLM provider takes too long to respond."""
+
+
+class LlmIncompleteResponseError(RuntimeError):
+    """Raised when the provider stops generation before completing its answer."""
+
+
 SYSTEM_PROMPT = (
     "Você é um assistente de suporte técnico. Responda somente com informações "
     "presentes nos trechos de manuais enviados como dados. Não invente procedimentos. "
@@ -30,13 +38,16 @@ def complete_gemini(system_prompt: str, user_prompt: str, api_key: str, model: s
         json={
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 512},
+            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 4096},
         },
         timeout=30.0,
     )
     response.raise_for_status()
     payload = response.json()
-    parts = payload["candidates"][0]["content"]["parts"]
+    candidate = payload["candidates"][0]
+    if candidate.get("finishReason") == "MAX_TOKENS":
+        raise LlmIncompleteResponseError
+    parts = candidate["content"]["parts"]
     text = " ".join(part.get("text", "") for part in parts).strip()
     if not text:
         raise ValueError("O LLM não retornou texto.")

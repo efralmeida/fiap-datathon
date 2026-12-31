@@ -2,10 +2,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
 from fastapi.testclient import TestClient
 
 from app.guardrails import BLOCK_MESSAGE, INSUFFICIENT_MESSAGE
-from app.llm import LlmNotConfiguredError, SYSTEM_PROMPT
+from app.llm import LlmNotConfiguredError, SYSTEM_PROMPT, complete_gemini
 from app.main import app
 from app.rag_service import RagService, should_retrieve
 from rag.retrieval import FaissRetriever
@@ -154,6 +155,43 @@ class ChatAPITests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("Como reiniciar", response.text)
         self.assertIn("GEMINI_API_KEY", response.json()["detail"])
+
+    def test_chat_reports_llm_timeout_without_exposing_request(self) -> None:
+        def timeout_llm(_system: str, _user: str) -> str:
+            raise httpx.ReadTimeout("detalhes internos")
+
+        app.state.llm_complete = timeout_llm
+        response = self.client.post(
+            "/chat",
+            json={"question": "Como reiniciar o roteador?"},
+        )
+        self.assertEqual(response.status_code, 504)
+        self.assertIn("tempo", response.json()["detail"].lower())
+        self.assertNotIn("detalhes internos", response.text)
+        self.assertNotIn("Como reiniciar", response.text)
+
+    def test_chat_rejects_truncated_gemini_response(self) -> None:
+        app.state.llm_complete = lambda system, user: complete_gemini(
+            system, user, "test-key", "test-model"
+        )
+        provider_response = httpx.Response(
+            200,
+            request=httpx.Request("POST", "https://example.com"),
+            json={
+                "candidates": [{
+                    "finishReason": "MAX_TOKENS",
+                    "content": {"parts": [{"text": GROUNDED}]},
+                }]
+            },
+        )
+        with patch("app.llm.httpx.post", return_value=provider_response):
+            response = self.client.post(
+                "/chat",
+                json={"question": "Como reiniciar o roteador?"},
+            )
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("incompleta", response.json()["detail"])
+        self.assertNotIn(GROUNDED, response.text)
 
     def test_chat_validation(self) -> None:
         response = self.client.post("/chat", json={"question": "  "})
