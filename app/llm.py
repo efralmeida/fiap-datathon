@@ -40,7 +40,7 @@ def complete_gemini(system_prompt: str, user_prompt: str, api_key: str, model: s
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
             "generationConfig": {"temperature": 0.1, "maxOutputTokens": 4096},
         },
-        timeout=30.0,
+        timeout=90.0,
     )
     response.raise_for_status()
     payload = response.json()
